@@ -101,10 +101,13 @@ async saveReview(bank,q,text){const p=this.wrongPath({category:C.category(bank),
   for(const t of api.json.tree){if(t.type==='blob'&&t.path.includes(mark)&&t.path.endsWith('.json')){const rel=t.path.slice(t.path.indexOf(mark)+mark.length);remote[rel]=t.sha;}}
   const local={};
   for(const f of this.app.vault.getFiles()){if(f.path.startsWith(this.settings.bankDir+'/')&&f.extension==='json')local[f.path.slice(this.settings.bankDir.length+1)]=await this.app.vault.read(f);}
-  for(const rel of Object.keys(remote)){const url='https://raw.githubusercontent.com/FarbrorGao/gongkao-beikao/main/'+rel.split('/').map(encodeURIComponent).join('/');const r=await this.ghFetch(url);if(r.status!==200)continue;await this.put(this.settings.bankDir+'/'+rel,r.text);remoteText[rel]=r.text;pulledSet.add(rel);pulled++;}
+  const undoablePull=new Set();
+  for(const rel of Object.keys(remote)){const url='https://raw.githubusercontent.com/FarbrorGao/gongkao-beikao/main/'+rel.split('/').map(encodeURIComponent).join('/');const r=await this.ghFetch(url);if(r.status!==200){if(!(rel in local))undoablePull.add(rel);continue;}await this.put(this.settings.bankDir+'/'+rel,r.text);remoteText[rel]=r.text;pulled++;}
+  const after={};
+  for(const f of this.app.vault.getFiles()){if(f.path.startsWith(this.settings.bankDir+'/')&&f.extension==='json')after[f.path.slice(this.settings.bankDir.length+1)]=await this.app.vault.read(f);}
   if(this.settings.ghToken){
-    for(const rel of Object.keys(local)){const sha=remote[rel];if(sha&&remoteText[rel]===local[rel]){skipped++;continue;}const st=await this.ghPut('gongkao-beikao','06-刷题与错题/本地刷题/题库/'+rel,local[rel],sha||undefined);if(st===200||st===201)pushed++;else skipped++;}
-    for(const rel of Object.keys(remote)){if(!(rel in local)&&!pulledSet.has(rel)){const st=await this.ghDel('gongkao-beikao','06-刷题与错题/本地刷题/题库/'+rel,remote[rel]);if(st===200||st===204)deleted++;}}
+    for(const rel of Object.keys(after)){const sha=remote[rel];if(sha&&(remoteText[rel]===undefined||remoteText[rel]===after[rel])){skipped++;continue;}const st=await this.ghPut('gongkao-beikao','06-刷题与错题/本地刷题/题库/'+rel,after[rel],sha||undefined);if(st===200||st===201)pushed++;else skipped++;}
+    for(const rel of Object.keys(remote)){if(!(rel in after)&&!undoablePull.has(rel)){const st=await this.ghDel('gongkao-beikao','06-刷题与错题/本地刷题/题库/'+rel,remote[rel]);if(st===200||st===204)deleted++;}}
   }
   n.hide();new Notice('题库同步完成：拉取 '+pulled+(this.settings.ghToken?' · 推送 '+pushed+' · 删除 '+deleted+' · 已最新 '+skipped:'（未配置 Token，仅拉取）'));
  }catch(e){n.hide();new Notice('同步题库失败：'+e.message);}}

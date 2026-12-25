@@ -102,7 +102,7 @@ async saveReview(bank,q,text){const p=this.wrongPath({category:C.category(bank),
   const local={};
   for(const f of this.app.vault.getFiles()){if(f.path.startsWith(this.settings.bankDir+'/')&&f.extension==='json')local[f.path.slice(this.settings.bankDir.length+1)]=await this.app.vault.read(f);}
   const undoablePull=new Set();
-  for(const rel of Object.keys(remote)){const url='https://raw.githubusercontent.com/FarbrorGao/gongkao-beikao/main/'+rel.split('/').map(encodeURIComponent).join('/');const r=await this.ghFetch(url);if(r.status!==200){if(!(rel in local))undoablePull.add(rel);continue;}await this.put(this.settings.bankDir+'/'+rel,r.text);remoteText[rel]=r.text;pulled++;}
+  for(const rel of Object.keys(remote)){const url='https://raw.githubusercontent.com/FarbrorGao/gongkao-beikao/main/06-刷题与错题/本地刷题/题库/'+rel.split('/').map(encodeURIComponent).join('/');const r=await this.ghFetch(url);if(r.status!==200){if(!(rel in local))undoablePull.add(rel);continue;}await this.put(this.settings.bankDir+'/'+rel,r.text);remoteText[rel]=r.text;pulled++;}
   const after={};
   for(const f of this.app.vault.getFiles()){if(f.path.startsWith(this.settings.bankDir+'/')&&f.extension==='json')after[f.path.slice(this.settings.bankDir.length+1)]=await this.app.vault.read(f);}
   if(this.settings.ghToken){

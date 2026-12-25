@@ -1,1 +1,22 @@
 .DS_Store
+
+# 开发产物：本地测试与补丁脚本，不进仓库
+*.py
+!bundle.py
+test.js
+main.bundle.js
+main.prebundle-backup.js
+view.js
+wrong-view.js
+settings.js
+self-view.js
+
+# 本地测试题库与构建中间产物
+dabao-banks/
+xuerui-banks/
+xuerui-*.json
+argument-*.json
+*-errors.json
+
+# 各种备份
+*.bak

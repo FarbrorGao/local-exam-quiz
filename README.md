@@ -32,5 +32,6 @@
 
 ## 开发
 
-- `main.js` 已打包为单文件（含 core），复制即用
-- `core.js` 为题库校验与归档逻辑的源代码，可用 `node` 直接跑 `test.js` 做回归（test 在 `local-quiz/` 开发目录中，未包含在本仓库）
+- `main.js` 为打包后的单文件（内含 `core.js`），Obsidian 实际加载的就是这一份
+- `main.src.js` 是插件主体源码（带 `const C=require('./core')`），`core.js` 是题库校验与归档逻辑源码
+- 改完 `main.src.js` / `core.js` 后，在本目录运行 `python3 bundle.py` 重新生成 `main.js`，否则开发改动不会出现在插件里

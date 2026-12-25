@@ -1,9 +1,9 @@
 {
- "id":"local-exam-quiz",
- "name":"本地刷题",
- "version":"0.1.0",
- "minAppVersion":"1.5.0",
- "description":"本地单选题练习、错题归档与日志统计。",
- "author":"Local workspace",
- "isDesktopOnly":false
+  "id": "local-exam-quiz",
+  "name": "本地刷题",
+  "version": "0.2.0",
+  "minAppVersion": "1.5.0",
+  "description": "本地单选题练习、错题归档与日志统计。",
+  "author": "Local workspace",
+  "isDesktopOnly": false
 }

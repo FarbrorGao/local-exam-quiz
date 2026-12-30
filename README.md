@@ -1,39 +1,67 @@
-# Local Exam Quiz（本地刷题）
+# Local Exam Quiz
 
-在一个 Obsidian 库里完成「题本 → 刷题 → 判分 → 错题归档 → 日志统计」的闭环，数据全部保存在本地 Markdown / JSON，不依赖 Anki、不依赖任何外部服务。
+Practice local multiple-choice questions, archive mistakes, and review daily study activity — all inside your Obsidian vault. All question banks, answer logs, and mistake notes are stored locally as JSON and Markdown. No Anki, no account, and no external service required. Desktop and mobile are both supported.
 
-配套的「题本 PDF → 题库 JSON」转换流程封装为 `bank-builder` skill，见 `skills/bank-builder/`。
+## Installation
 
-## 安装
+### From the Obsidian Community Plugins directory
 
-在 Obsidian「设置 → 第三方插件」中浏览安装，或把 `main.js`、`manifest.json`、`styles.css` 复制到 `<你的库>/.obsidian/plugins/local-exam-quiz/`，关闭受限模式后启用（重启 Obsidian 生效）。支持桌面端与移动端。
+1. In Obsidian, open **Settings → Community plugins**.
+2. Turn off **Restricted mode** if it is enabled.
+3. Click **Browse**, search for **Local Exam Quiz**, click **Install**, then **Enable**.
 
-题库 JSON 默认放在 `06-刷题与错题/本地刷题/题库/<考试>/<科目>/<题本>/`（可在插件设置页修改题库、错题本、日志、作答记录四个目录）。
+### Manual installation
 
-## 功能
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/FarbrorGao/local-exam-quiz/releases/latest).
+2. Copy the three files into `<your vault>/.obsidian/plugins/local-exam-quiz/`.
+3. Restart Obsidian (or reload the app), then go to **Settings → Community plugins** and enable **Local Exam Quiz**.
 
-- 单选题作答：提交后判分、标出正确选项、回看原 PDF 对应页
-- 错题回顾逐题展示：与答题页同款排版，选项标出正确/选错、作答历史表、页内「我的复盘」编辑区（保存到错题笔记手写区，与自动区块互不覆盖）
-- 答错自动写入错题本：同一道题只建一篇笔记，累计答错次数、追加作答记录，个人手写错因区域与自动区块互不覆盖
-- 自主练习：没有答案的题也能看题、选答案、翻页，可手动标记「存疑 / 待复盘」，不判分、不计正确率
-- 错题本与题库同一套分类：行测（言语 / 政治 / 数量 / 资料 / 判断）→ 题本 → 组别；面试 / 申论直挂
-- 当天日志自动写入刷题统计与错题链接
-- 学习统计视图：近 52 周每日做题热力图、单日逐题明细、一周各科目做题分布（包含判分记录与自主练习记录）
-- 可选 GitHub 同步：在插件设置中填写自己的 Personal Access Token 后，可手动同步题库与插件文件；不填 token 时全部数据仅保存在本地，不发起任何网络请求
-- 「从作答记录修复错题和日志」命令：记录丢了笔记时一键重建
+On mobile, place the `local-exam-quiz` folder inside your vault's `.obsidian/plugins/` directory (for example via iCloud Drive or Syncthing), then enable the plugin in Obsidian's settings.
 
-## 题库 JSON 格式
+## Usage
 
-见 `skills/bank-builder/docs/schema.md`（顶层字段、questions 元素、文件落位规则、判分与错题逻辑）。
+### 1. Add a question bank
+
+Put question bank JSON files under `06-刷题与错题/本地刷题/题库/<exam>/<subject>/<book>/` by default. You can change the question bank, mistake notebook, daily log, and answer-history directories in the plugin settings. See `skills/bank-builder/docs/schema.md` for the JSON schema and file layout rules.
+
+### 2. Practice questions
+
+Open the plugin from the ribbon icon or the command palette, then pick **exam → subject → book → group**. Select an option and submit to grade it, reveal the correct answer, and jump back to the matching page of the source PDF. Questions without a verified answer can still be practiced in free-practice mode (no grading, no accuracy stats); you can flag them as "needs review".
+
+### 3. Review mistakes
+
+Wrong answers are automatically archived into the mistake notebook. Each question gets one note with an attempt counter and answer history; the handwritten section of the note is preserved and never overwritten by automatic updates. Mistake notes mirror the question bank's category tree.
+
+### 4. Study statistics
+
+Click **📊 学习统计 (Study Statistics)** in the toolbar to see:
+
+- a GitHub-style heatmap of daily question counts over the last 52 weeks,
+- a per-question breakdown for any selected day,
+- a weekly distribution of questions across subjects.
+
+Both graded answers and free-practice activity are included.
+
+### 5. Optional GitHub sync
+
+If you want to sync question banks and plugin files with your own GitHub repository, add a Personal Access Token in the plugin settings and use the manual sync commands. Without a token, the plugin makes no network requests and all data stays on your device.
+
+## Question bank JSON format
+
+See `skills/bank-builder/docs/schema.md` for top-level fields, question item fields, file placement rules, and grading/mistake-archive behavior.
 
 ## bank-builder skill
 
-`skills/bank-builder/` 把「讲义 PDF → 题库 JSON」转换流程固化下来：提取文字 → 拆分组/题号/选项 → 解析答案表 → 生成题库 JSON → 校验 → 安装，并记录了转换中常见的排版坑（百分比误判题号、共享题干、答案表组名混用、待核对题处理等）。
+`skills/bank-builder/` captures the "lecture PDF → question bank JSON" workflow: text extraction, splitting groups/question numbers/options, answer-key parsing, JSON generation, validation, and installation, plus common layout pitfalls encountered in real PDFs.
 
-`examples/` 是实际用过的转换脚本参考实现（薛睿逻辑678、大宝小宝言语等）。
+`examples/` contains reference conversion scripts used for real question banks.
 
-## 开发
+## Development
 
-- `main.js` 为打包后的单文件（内含 `core.js`），Obsidian 实际加载的就是这一份
-- `main.src.js` 是插件主体源码（带 `const C=require('./core')`），`core.js` 是题库校验与归档逻辑源码
-- 改完 `main.src.js` / `core.js` 后，在本目录运行 `python3 bundle.py` 重新生成 `main.js`，否则开发改动不会出现在插件里
+- `main.js` is the bundled single-file plugin (includes `core.js`) that Obsidian loads.
+- `main.src.js` is the plugin source and `core.js` holds question bank validation and archive logic.
+- After editing `main.src.js` or `core.js`, run `python3 bundle.py` in this directory to regenerate `main.js`; otherwise your changes will not appear in the plugin.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

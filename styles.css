@@ -4,11 +4,59 @@
 .lq .lq-review{margin-top:26px;border-top:1px solid var(--background-modifier-border);padding-top:20px}
 .lq .lq-review-input{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal);padding:12px 14px;font:inherit;line-height:1.7;resize:vertical}
 .lq .lq-review-input:focus{outline:none;border-color:var(--interactive-accent)}
-.lq-doodle-wrap{position:relative;margin:6px 0 0;display:flex;flex-direction:column}
+.lq-doodle-wrap{position:relative;margin:6px 0 0}
 .lq-doodle-canvas{position:absolute;left:0;top:0;pointer-events:none;touch-action:none}
 .lq-doodle-on .lq-doodle-canvas{pointer-events:auto;cursor:crosshair}
-.lq-doodle-bar{position:relative;z-index:6;align-self:flex-end;display:flex;gap:4px;align-items:center;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:9px;padding:4px 6px;margin:0 0 8px}
+.lq-doodle-bar{position:absolute;top:10px;right:10px;z-index:6;display:flex;gap:4px;align-items:center;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:9px;padding:4px 6px}
 .lq-doodle-bar button{height:26px;padding:0 10px;font-size:12px;border-radius:6px}
 .lq-doodle-bar button.is-on{background:var(--interactive-accent);color:var(--text-on-accent)}
 .lq-color{width:22px!important;height:22px!important;padding:0!important;border-radius:50%!important;border:2px solid var(--background-modifier-border)}
 .lq-color.is-color{border-color:var(--text-normal);border-width:3px}
+
+/* 学习统计：热力图 / 单日明细 / 一周科目分布 */
+.lq{--lq-heat-0:var(--background-modifier-border);--lq-heat-1:#c6e48b;--lq-heat-2:#7bc96f;--lq-heat-3:#239a3b;--lq-heat-4:#196127}
+.theme-dark .lq{--lq-heat-0:rgba(255,255,255,.08);--lq-heat-1:#0e4429;--lq-heat-2:#006d32;--lq-heat-3:#26a641;--lq-heat-4:#39d353}
+.lq-panel{border:1px solid var(--background-modifier-border);background:var(--background-secondary);border-radius:15px;padding:22px 24px;margin-bottom:20px}
+.lq-panel h2{font-size:18px;margin:8px 0 6px}
+.lq-panel>.lq-muted{margin:0 0 14px}
+.lq-heat-wrap{overflow-x:auto;padding:4px 0 8px}
+.lq-heat{display:inline-flex;flex-direction:column;min-width:max-content}
+.lq-heat-months{position:relative;margin-left:24px;height:16px;font-size:10px;color:var(--text-muted)}
+.lq-heat-month{position:absolute;top:0;left:0;white-space:nowrap}
+.lq-heat-body{display:flex;gap:4px}
+.lq-heat-wdays{display:grid;grid-template-rows:repeat(7,12px);gap:3px;width:20px;font-size:10px;color:var(--text-muted);line-height:12px}
+.lq-heat-wday{text-align:right}
+.lq-heat-grid{display:flex;gap:3px}
+.lq-heat-week{display:grid;grid-template-rows:repeat(7,12px);gap:3px}
+.lq-heat-cell{width:12px;height:12px;border-radius:3px;background:var(--lq-heat-0);cursor:pointer;transition:transform .1s,outline-color .1s}
+.lq-heat-cell:hover{transform:scale(1.25);outline:1px solid var(--text-normal)}
+.lq-heat-cell.lq-h1{background:var(--lq-heat-1)}
+.lq-heat-cell.lq-h2{background:var(--lq-heat-2)}
+.lq-heat-cell.lq-h3{background:var(--lq-heat-3)}
+.lq-heat-cell.lq-h4{background:var(--lq-heat-4)}
+.lq-heat-cell.is-selected{outline:2px solid var(--interactive-accent);outline-offset:1px}
+.lq-heat-cell.is-future{opacity:.25;cursor:default}
+.lq-heat-legend{display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:10px;font-size:11px;color:var(--text-muted)}
+.lq-heat-legend .lq-heat-cell{cursor:default}
+.lq-heat-legend .lq-heat-cell:hover{transform:none;outline:none}
+.lq-day-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 8px}
+.lq-day-bar strong{font-size:15px}
+.lq-detail-table{display:block;max-height:340px;overflow:auto;white-space:nowrap;font-size:12px}
+.lq-detail-table th,.lq-detail-table td{padding:6px 10px;white-space:nowrap}
+.lq-detail-table td:nth-child(3){max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.lq-detail-table tr.lq-row-ok td:nth-child(5){color:var(--text-success);font-weight:600}
+.lq-detail-table tr.lq-row-bad td:nth-child(5){color:var(--text-error);font-weight:600}
+.lq-detail-table tr.lq-row-self td:nth-child(5){color:var(--text-muted)}
+.lq-week-legend{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0 16px;font-size:12px;color:var(--text-muted)}
+.lq-week-chip{display:inline-flex;align-items:center;gap:6px}
+.lq-week-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.lq-week-chart{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;min-height:130px;margin-bottom:20px;align-items:end}
+.lq-week-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.lq-week-stack{width:100%;max-width:56px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:5px 5px 0 0;overflow:hidden;flex:0 0 auto}
+.lq-week-seg{width:100%;flex:0 0 auto}
+.lq-week-num{font-size:11px;color:var(--text-muted);height:14px}
+.lq-week-day{font-size:11px;color:var(--text-muted)}
+.lq-week-table{width:100%;border-collapse:collapse;font-size:12px}
+.lq-week-table th,.lq-week-table td{border:1px solid var(--background-modifier-border);padding:6px 10px;text-align:center}
+.lq-week-table th:first-child,.lq-week-table td:first-child{text-align:left}
+.lq-week-table tr:last-child td{font-weight:650;background:var(--background-primary)}

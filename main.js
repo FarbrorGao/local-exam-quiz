@@ -56,15 +56,141 @@ class QuizView extends ItemView {
  const pen=this.button(bar,'画笔',()=>{this.doodleOn=!this.doodleOn;wrap.toggleClass('lq-doodle-on',this.doodleOn);pen.toggleClass('is-on',this.doodleOn);});
  this.button(bar,'清除',()=>{const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);this.doodleDirty=false;});
  const chips=[];for(const c of ['#d64541','#2369d6','#404040']){const chip=this.button(bar,'',()=>{this.doodleColor=c;chips.forEach(x=>x.toggleClass('is-color',x===chip));},'lq-color');chip.style.background=c;chip.toggleClass('is-color',c==='#d64541');chips.push(chip);}}
- async home(){this.mode='home';this.eventsCache=await this.plugin.events();this.banksCache=await this.plugin.banks();this.drawHome();}
+ async statsHome(){this.mode='stats';this.allEventsCache=await this.plugin.allEvents();if(this.weekOffset===undefined)this.weekOffset=0;if(!this.selectedDay){const has=new Set(this.allEventsCache.map(e=>e.at.slice(0,10)));const today=this.plugin.day();this.selectedDay=has.has(today)?today:[...has].sort().pop()||today;}this.drawStats();}
+ dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+ parseDay(s){const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);}
+ subjOf(e){try{const c=C.category(e);return c.exam==='行测'?c.subject:(c.exam||'其他');}catch(err){return '其他';}}
+ heatLevel(n){return n<=0?0:n<=5?1:n<=15?2:n<=30?3:4;}
+ drawStats(){
+  const el=this.contentEl,sc=el.scrollTop;el.empty();el.addClass('lq');
+  const all=this.allEventsCache||[],byDay=new Map();
+  for(const e of all){const d=e.at.slice(0,10);byDay.set(d,(byDay.get(d)||0)+1);}
+  const days=[...byDay.keys()].sort();
+  let longest=0,run=0,prev=null;
+  for(const d of days){const gap=prev?Math.round((this.parseDay(d)-this.parseDay(prev))/86400000):99;run=gap===1?run+1:1;longest=Math.max(longest,run);prev=d;}
+  const today=this.plugin.day();let streak=0;const cur=this.parseDay(today);
+  if(!byDay.has(today))cur.setDate(cur.getDate()-1);
+  while(byDay.has(this.dayKey(cur))){streak++;cur.setDate(cur.getDate()-1);}
+  const t=this.parseDay(today),last7=new Set();
+  for(let i=0;i<7;i++){const d=new Date(t);d.setDate(t.getDate()-i);last7.add(this.dayKey(d));}
+  const week7=all.filter(e=>last7.has(e.at.slice(0,10))).length;
+  const hero=el.createDiv({cls:'lq-hero'});hero.createDiv({text:'STUDY / ACTIVITY',cls:'lq-eyebrow'});hero.createEl('h1',{text:'做题统计'});hero.createEl('p',{text:'按日记录做题节奏；点击热力图色块，查看当天每一道题的作答细节。'});
+  const metrics=hero.createDiv({cls:'lq-metrics'});
+  for(const [v,l] of [[all.length,'累计作答'],[days.length,'活跃天数'],[week7,'近 7 天'],[streak,'当前连续'],[longest,'最长连续']]){const m=metrics.createDiv();m.createEl('strong',{text:String(v)});m.createEl('span',{text:l});}
+  const toolbar=el.createDiv({cls:'lq-toolbar'});
+  this.button(toolbar,'← 题库首页',()=>this.home(),'lq-quiet');
+  this.button(toolbar,'错题本',()=>this.wrongHome(),'lq-quiet');
+  const heat=el.createDiv({cls:'lq-panel'});heat.createDiv({text:'DAILY ACTIVITY',cls:'lq-eyebrow'});heat.createEl('h2',{text:'每日做题热力图（近 52 周）'});
+  heat.createEl('p',{text:'颜色越深，当天做题越多；点击任意一天查看明细。',cls:'lq-muted'});
+  this.renderHeatmap(heat,byDay);
+  const detail=el.createDiv({cls:'lq-panel'});detail.createDiv({text:'DAY DETAIL',cls:'lq-eyebrow'});this.renderDayDetail(detail,all,this.selectedDay);
+  const week=el.createDiv({cls:'lq-panel'});week.createDiv({text:'WEEKLY SUBJECT MIX',cls:'lq-eyebrow'});this.renderWeekSubjects(week,all);
+  el.scrollTop=sc;
+ }
+ renderHeatmap(parent,byDay){
+  const wrap=parent.createDiv({cls:'lq-heat-wrap'});
+  const cal=wrap.createDiv({cls:'lq-heat'});
+  const labels=cal.createDiv({cls:'lq-heat-months'});
+  const body=cal.createDiv({cls:'lq-heat-body'});
+  const wd=body.createDiv({cls:'lq-heat-wdays'});
+  for(const s of ['一','','三','','五','','日'])wd.createDiv({text:s,cls:'lq-heat-wday'});
+  const grid=body.createDiv({cls:'lq-heat-grid'});
+  const today=new Date(),end=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  end.setDate(end.getDate()+((7-end.getDay())%7));
+  const start=new Date(end);start.setDate(end.getDate()-52*7-6);
+  let lastMonth=-1;
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+7)){
+   const week=grid.createDiv({cls:'lq-heat-week'});
+   if(d.getMonth()!==lastMonth&&d<=end){const tag=labels.createDiv({text:(d.getMonth()+1)+'月',cls:'lq-heat-month'});tag.style.left=String(Math.round((d-start)/86400000/7)*15)+'px';lastMonth=d.getMonth();}
+   for(let i=0;i<7;i++){
+    const day=new Date(d);day.setDate(d.getDate()+i);
+    const key=this.dayKey(day),n=byDay.get(key)||0,future=day>end;
+    const cell=week.createDiv({cls:'lq-heat-cell'});cell.addClass('lq-h'+this.heatLevel(n));if(future)cell.addClass('is-future');if(key===this.selectedDay)cell.addClass('is-selected');
+    cell.setAttribute('title',key+'：'+n+' 题');
+    cell.setAttribute('aria-label',key+'：'+n+' 题');
+    if(!future)cell.onclick=()=>{this.selectedDay=key;this.drawStats();};
+   }
+  }
+  const legend=wrap.createDiv({cls:'lq-heat-legend'});
+  legend.createSpan({text:'少'});
+  for(let i=0;i<=4;i++)legend.createDiv({cls:'lq-heat-cell'}).addClass('lq-h'+i);
+  legend.createSpan({text:'多'});
+ }
+ renderDayDetail(parent,all,day){
+  parent.createEl('h2',{text:'单日做题细节'});
+  const list=all.filter(e=>e.at.slice(0,10)===day).sort((a,b)=>a.at.localeCompare(b.at));
+  const graded=list.filter(e=>e.mode!=='self'),self=list.filter(e=>e.mode==='self');
+  const ok=graded.filter(e=>e.correct).length;
+  const bar=parent.createDiv({cls:'lq-day-bar'});
+  this.button(bar,'← 前一天',()=>{this.selectedDay=this.dayKey(new Date(this.parseDay(day).getTime()-86400000));this.drawStats();},'lq-quiet');
+  bar.createEl('strong',{text:day});
+  this.button(bar,'后一天 →',()=>{this.selectedDay=this.dayKey(new Date(this.parseDay(day).getTime()+86400000));this.drawStats();},'lq-quiet');
+  const sum=parent.createDiv({cls:'lq-muted'});
+  sum.textContent='作答 '+list.length+' 题'+(graded.length?' · 判分 '+graded.length+' 题，正确 '+ok+' 题，正确率 '+Math.round(100*ok/graded.length)+'%':'')+(self.length?' · 自主练习 '+self.length+' 题':'');
+  if(!list.length){parent.createEl('p',{text:'这一天没有作答记录。',cls:'lq-empty'});return;}
+  const table=parent.createEl('table',{cls:'lq-hist'});table.addClass('lq-detail-table');
+  const head=table.createTHead().insertRow();
+  for(const h of ['时间','科目','题本 / 组别','题号','结果','所选 / 答案'])head.createEl('th',{text:h});
+  const body=table.createTBody();
+  for(const e of list){
+   const tr=body.insertRow();
+   const subj=this.subjOf(e);
+   const cells=[e.at.slice(11,19),subj,(e.bankTitle||'')+' · '+(e.category&&e.category.section||''),e.qid,
+    e.mode==='self'?'自主':(e.correct?'正确':'错误'),
+    e.mode==='self'?(e.choice===null||e.choice===undefined?'未选':C.letter(Number(e.choice))):(C.letter(Number(e.choice))+' / '+C.letter(Number(e.answer)))];
+   for(const c of cells)tr.createEl('td',{text:c});
+   tr.addClass(e.mode==='self'?'lq-row-self':(e.correct?'lq-row-ok':'lq-row-bad'));
+  }
+ }
+ renderWeekSubjects(parent,all){
+  parent.createEl('h2',{text:'一周各科目做题分布'});
+  const t=this.parseDay(this.plugin.day()),monday=new Date(t);
+  monday.setDate(t.getDate()-((t.getDay()+6)%7)+this.weekOffset*7);
+  const days=[];for(let i=0;i<7;i++){const d=new Date(monday);d.setDate(monday.getDate()+i);days.push(this.dayKey(d));}
+  const inWeek=e=>days.includes(e.at.slice(0,10));
+  const list=all.filter(inWeek);
+  const counts=new Map(),matrix=new Map();
+  for(const e of list){const s=this.subjOf(e);counts.set(s,(counts.get(s)||0)+1);if(!matrix.has(s))matrix.set(s,new Array(7).fill(0));matrix.get(s)[days.indexOf(e.at.slice(0,10))]++;}
+  const subs=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a));
+  const colors={'言语':'#4e79a7','判断':'#59a14f','数量':'#f28e2b','资料':'#e15759','政治':'#af7aa1','申论':'#76b7b2','面试':'#b07aa1','其他':'#9c9c9c'};
+  const color=s=>colors[s]||'#8c8c8c';
+  const bar=parent.createDiv({cls:'lq-day-bar'});
+  this.button(bar,'← 上一周',()=>{this.weekOffset--;this.drawStats();},'lq-quiet');
+  bar.createEl('strong',{text:days[0]+' ~ '+days[6]+'（共 '+list.length+' 题）'});
+  this.button(bar,'下一周 →',()=>{if(this.weekOffset<0){this.weekOffset++;this.drawStats();}},'lq-quiet').disabled=this.weekOffset>=0;
+  const legend=parent.createDiv({cls:'lq-week-legend'});
+  for(const s of subs){const chip=legend.createDiv({cls:'lq-week-chip'});chip.createDiv({cls:'lq-week-dot'}).style.background=color(s);chip.createSpan({text:s+' '+counts.get(s)});}
+  if(!list.length){parent.createEl('p',{text:'这一周还没有作答记录。',cls:'lq-empty'});return;}
+  const chart=parent.createDiv({cls:'lq-week-chart'});
+  const max=Math.max(1,...days.map((_,i)=>subs.reduce((n,s)=>n+(matrix.get(s)[i]||0),0)));
+  days.forEach((day,i)=>{
+   const col=chart.createDiv({cls:'lq-week-col'});
+   const total=subs.reduce((n,s)=>n+(matrix.get(s)[i]||0),0);
+   const h=Math.max(4,Math.round(95*total/max));
+   const stack=col.createDiv({cls:'lq-week-stack'});stack.style.height=h+'px';
+   for(const s of subs){const n=matrix.get(s)[i]||0;if(!n)continue;const seg=stack.createDiv({cls:'lq-week-seg'});seg.style.background=color(s);seg.style.height=Math.max(2,h*n/total)+'px';seg.setAttribute('title',day+' '+s+' '+n+' 题');}
+   col.createDiv({text:String(total||''),cls:'lq-week-num'});
+   col.createDiv({text:day.slice(5).replace('-','/'),cls:'lq-week-day'});
+  });
+  const table=parent.createEl('table',{cls:'lq-hist'});table.addClass('lq-week-table');
+  const head=table.createTHead().insertRow();
+  for(const h of ['科目',...days.map(d=>d.slice(5).replace('-','/')),'合计','占比'])head.createEl('th',{text:h});
+  const body=table.createTBody();
+  for(const s of subs){const tr=body.insertRow();tr.createEl('td',{text:s});let sum=0;for(const n of matrix.get(s)){tr.createEl('td',{text:n||''});sum+=n;}tr.createEl('td',{text:String(sum)});tr.createEl('td',{text:Math.round(100*sum/list.length)+'%'});}
+  const totalRow=body.insertRow();totalRow.createEl('td',{text:'合计'});
+  days.forEach((_,i)=>totalRow.createEl('td',{text:String(subs.reduce((n,s)=>n+(matrix.get(s)[i]||0),0))}));
+  totalRow.createEl('td',{text:String(list.length)});totalRow.createEl('td',{text:'100%'});
+ }
+
+  async home(){this.mode='home';this.eventsCache=await this.plugin.events();this.banksCache=await this.plugin.banks();this.drawHome();}
  drawHome(){const el=this.contentEl;el.empty();el.addClass('lq');const all=this.eventsCache,banks=this.banksCache;const today=all.filter(e=>e.at.startsWith(this.plugin.day()));const s=C.stats(today);const hero=el.createDiv({cls:'lq-hero'});hero.createDiv({text:'STUDY / DAILY PRACTICE',cls:'lq-eyebrow'});hero.createEl('h1',{text:'每一道题，都算数。'});hero.createEl('p',{text:'从一道题开始，把薄弱点留在错题本。'});const metrics=hero.createDiv({cls:'lq-metrics'});for(const [value,label] of [[s.total,'今日作答'],[s.total?Math.round(s.correct/s.total*100)+'%':'—','今日正确率'],[new Set(all.filter(e=>!e.correct).map(e=>e.bankId+'/'+e.qid)).size,'历史错题']]){const m=metrics.createDiv();m.createEl('strong',{text:String(value)});m.createEl('span',{text:label});}
- const toolbar=el.createDiv({cls:'lq-toolbar'});const tabs=toolbar.createDiv({cls:'lq-tabs'});for(const exam of ['行测','面试','申论'])this.button(tabs,exam,()=>{this.exam=exam;if(this.mode==='wrong')this.drawWrong();else this.drawHome();},this.exam===exam?'active':'');this.button(toolbar,'＋ 导入题库',()=>new ImportModal(this.app,this.plugin).open(),'lq-quiet');this.button(toolbar,'错题本 '+(new Set(all.filter(e=>!e.correct).map(e=>e.bankId+'/'+e.qid)).size),()=>this.mode==='wrong'?this.home():this.wrongHome(),'lq-quiet'+(this.mode==='wrong'?' active':''));this.button(toolbar,'⇣⇡ 同步题库',async()=>{await this.plugin.syncBanks();this.home();},'lq-quiet');this.button(toolbar,'⇣⇡ 同步插件',()=>this.plugin.syncPlugin(),'lq-quiet');
+ const toolbar=el.createDiv({cls:'lq-toolbar'});const tabs=toolbar.createDiv({cls:'lq-tabs'});for(const exam of ['行测','面试','申论'])this.button(tabs,exam,()=>{this.exam=exam;if(this.mode==='wrong')this.drawWrong();else this.drawHome();},this.exam===exam?'active':'');this.button(toolbar,'＋ 导入题库',()=>new ImportModal(this.app,this.plugin).open(),'lq-quiet');this.button(toolbar,'错题本 '+(new Set(all.filter(e=>!e.correct).map(e=>e.bankId+'/'+e.qid)).size),()=>this.mode==='wrong'?this.home():this.wrongHome(),'lq-quiet'+(this.mode==='wrong'?' active':''));this.button(toolbar,'📊 学习统计',()=>this.statsHome(),'lq-quiet'+(this.mode==='stats'?' active':''));this.button(toolbar,'⇣⇡ 同步题库',async()=>{await this.plugin.syncBanks();this.home();},'lq-quiet');this.button(toolbar,'⇣⇡ 同步插件',()=>this.plugin.syncPlugin(),'lq-quiet');
  const layout=el.createDiv({cls:'lq-layout'}),side=layout.createDiv({cls:'lq-sidebar'}),main=layout.createDiv({cls:'lq-main'});side.createDiv({text:'学习科目',cls:'lq-eyebrow'});for(const subject of this.exam==='行测'?['言语','政治','数量','资料','判断']:['全部']){const n=banks.filter(b=>{const c=C.category(b);return c.exam===this.exam&&(this.exam!=='行测'||c.subject===subject);}).reduce((n,b)=>n+b.questions.length,0);this.button(side,subject+'  ·  '+n,()=>{this.subject=subject;this.drawHome();},'lq-subject '+(this.subject===subject?'active':''));}side.createEl('p',{text:'答错自动归档\n日志自动记录\n全部保存在本地',cls:'lq-side-note'});
  const heading=main.createDiv({cls:'lq-toolbar'});heading.createEl('h2',{text:this.exam==='行测'?this.subject+'题本':this.exam+'题本'});const search=heading.createEl('input',{type:'search',placeholder:'搜索题本或组别…'});const container=main.createDiv();const renderBooks=()=>{container.empty();const filtered=banks.filter(b=>{const c=C.category(b);return c.exam===this.exam&&(this.exam!=='行测'||c.subject===this.subject)&&(!search.value||b.title.includes(search.value));});if(!filtered.length){const empty=container.createDiv({cls:'lq-empty'});empty.createEl('h3',{text:'这门科目还没有题本'});empty.createEl('p',{text:'导入题库后，会在这里按题本和组别展示。'});return;}const books=new Map();for(const b of filtered.sort((a,b)=>a.id.localeCompare(b.id))){const name=C.category(b).book;if(!books.has(name))books.set(name,[]);books.get(name).push(b);}for(const [name,items] of books){const book=container.createDiv({cls:'lq-book'});const count=items.reduce((n,b)=>n+b.questions.length,0);book.createDiv({text:'QUESTION BANK',cls:'lq-eyebrow'});book.createEl('h2',{text:name});book.createEl('p',{text:items.length+' 个练习组 · '+count+' 道题',cls:'lq-muted'});const grid=book.createDiv({cls:'lq-grid'});for(const bank of items){const card=grid.createDiv({cls:'lq-group'});const ready=bank.questions.filter(q=>q.verified);const attempts=all.filter(e=>e.bankId===bank.id);const done=new Set(attempts.map(e=>e.qid));const wrong=C.mistakes(all,bank.id);card.createEl('h3',{text:C.category(bank).section});card.createEl('p',{text:`已练 ${done.size} / ${ready.length} 题 · 错题 ${wrong.size}`,cls:'lq-muted'});this.progress(card,ready.length?done.size/ready.length*100:0);const actions=card.createDiv({cls:'lq-actions'});const pending=ready.filter(q=>!done.has(q.id));const start=this.button(actions,pending.length&&done.size?'继续练习':'开始练习',()=>this.start(bank,pending.length?pending:ready),'mod-cta');start.disabled=!ready.length;this.button(actions,'自主练习',()=>this.start(bank,bank.questions,'self'),'lq-quiet');card.createEl('p',{text:`可判分 ${ready.length} 题 · 待核对 ${bank.questions.length-ready.length} 题`,cls:'lq-muted'});const retry=this.button(actions,'错题重练',()=>this.start(bank,ready.filter(q=>wrong.has(q.id))),'lq-quiet');retry.disabled=!wrong.size;if(wrong.size)this.button(actions,'查看错题 '+wrong.size,()=>{this.wrongBack='home';this.mode='wrong';this.wrongBankData=bank;this.renderWrongBank();},'lq-quiet');if(done.size)this.button(card,'从头再练',()=>this.start(bank,ready),'lq-text-button');}}};search.oninput=renderBooks;renderBooks();}
  renderWrongBank(){const el=this.contentEl;el.empty();el.addClass('lq');const bank=this.wrongBankData;const all=this.eventsCache||[];const bad=all.filter(e=>e.bankId===bank.id&&!e.correct);const ids=new Set(bad.map(e=>e.qid));if(this.lastWrongBank!==bank){this.lastWrongBank=bank;delete this.wrongIndex;delete this.wrongQueue;}this.wrongQueue=bank.questions.filter(q=>ids.has(q.id));const back=()=>{delete this.wrongIndex;delete this.wrongQueue;delete this.lastWrongBank;if(this.wrongBack==='home')this.home();else{this.mode='wrong';this.drawWrong();}};const top=el.createDiv({cls:'lq-toolbar'});this.button(top,'← 返回',back,'lq-quiet');const title=top.createDiv();title.createEl('h2',{text:bank.title+' · 错题本'});if(!this.wrongQueue.length){const e=el.createDiv({cls:'lq-empty'});e.createEl('h3',{text:'这个题本还没有错题'});e.createEl('p',{text:'答错的题会在这里按题列出。'});return;}if(typeof this.wrongIndex!=='number'||this.wrongIndex<0||this.wrongIndex>=this.wrongQueue.length)this.wrongIndex=0;const q=this.wrongQueue[this.wrongIndex];const my=bad.filter(e=>e.qid===q.id).sort((a,b)=>a.at.localeCompare(b.at));const last=my[my.length-1];const page=el.createDiv({cls:'lq-question'});const head=page.createDiv({cls:'lq-toolbar'});head.createDiv({text:C.category(bank).section+' · 错题回顾',cls:'lq-eyebrow'});head.createEl('strong',{text:(this.wrongIndex+1)+' / '+this.wrongQueue.length});this.progress(page,(this.wrongIndex+1)/this.wrongQueue.length*100);page.createEl('h2',{text:q.stem,cls:'lq-stem'});if(q.image){const f=this.app.vault.getAbstractFileByPath(q.image);if(f instanceof TFile)page.createEl('img',{attr:{src:this.app.vault.getResourcePath(f)},cls:'lq-image'});else page.createEl('p',{text:'题图缺失，请打开原 PDF 核对。'});}const options=page.createDiv({cls:'lq-options'});q.options.forEach((o,i)=>{const b=this.button(options,C.letter(i)+'. '+o,null,'lq-option');b.disabled=true;b.toggleClass('is-correct',i===q.answer);b.toggleClass('is-wrong',i===last.choice&&i!==q.answer);});const info=page.createDiv({cls:'lq-feedback'});info.createEl('h3',{text:'标准答案 '+C.letter(q.answer)+' · 你当时选了 '+C.letter(last.choice)+' · 答错 '+my.length+' 次'});const table=info.createEl('table',{cls:'lq-hist'});const thr=table.createEl('tr');for(const h of ['时间','所选','结果']){const th=thr.createEl('th');th.setText(h);}for(const e of my){const r=table.createEl('tr');const t1=r.createEl('td');t1.setText(e.at);const t2=r.createEl('td');t2.setText(C.letter(e.choice));const t3=r.createEl('td');t3.setText('错误');}const review=info.createDiv({cls:'lq-review'});review.createEl('h3',{text:'我的复盘'});review.createEl('p',{text:'写在这里的内容会保存到错题笔记的手写复盘区，自动区块与复盘互不覆盖。',cls:'lq-muted'});const ta=review.createEl('textarea',{cls:'lq-review-input',placeholder:'错在哪一步？正确思路是什么？下次怎么避免？'});const save=this.button(review,'保存复盘',async()=>{save.disabled=true;try{await this.plugin.saveReview(bank,q,ta.value);new Notice('复盘已保存到错题笔记');save.setText('已保存 ✓');setTimeout(()=>{if(save.isConnected)save.setText('保存复盘');},1500);}catch(e){new Notice('保存失败：'+e.message);save.disabled=false;}},'mod-cta');save.disabled=true;(async()=>{const v=await this.plugin.reviewText(bank,q);if(!ta.isConnected)return;ta.value=v;save.disabled=false;})();const acts=info.createDiv({cls:'lq-actions'});this.button(acts,'打开错题笔记',()=>this.app.workspace.openLinkText(this.plugin.wrongPath({category:C.category(bank),bankId:bank.id,qid:q.id}).replace('.md',''),'',true),'lq-quiet');this.button(acts,'打开原 PDF',()=>this.app.workspace.openLinkText(q.source.path+'#page='+q.source.page,'',true),'lq-quiet');this.button(acts,'重做本题',()=>this.start(bank,[q]),'lq-quiet');const footer=el.createDiv({cls:'lq-footer'});footer.createEl('span',{text:'错题回顾 · 不做判分、不计作答次数',cls:'lq-muted'});const nav=footer.createDiv({cls:'lq-actions'});const prev=this.button(nav,'← 上一题',()=>{this.wrongIndex--;this.renderWrongBank();},'lq-quiet');prev.disabled=this.wrongIndex===0;const next=this.button(nav,this.wrongIndex+1===this.wrongQueue.length?'完成 →':'下一题 →',()=>{if(this.wrongIndex+1<this.wrongQueue.length){this.wrongIndex++;this.renderWrongBank();}else back();},'mod-cta');}
 async wrongHome(){this.mode='wrong';this.eventsCache=await this.plugin.events();this.banksCache=await this.plugin.banks();this.drawWrong();}
  drawWrong(){const el=this.contentEl;el.empty();el.addClass('lq');const all=this.eventsCache,banks=this.banksCache;const wrongList=all.filter(e=>!e.correct),uniqAll=new Set(wrongList.map(e=>e.bankId+'/'+e.qid)),lastWrong=wrongList[wrongList.length-1];const hero=el.createDiv({cls:'lq-hero'});hero.createDiv({text:'WRONG BOOK / REVIEW',cls:'lq-eyebrow'});hero.createEl('h1',{text:'错题本'});hero.createEl('p',{text:'答错的题都收在这里。同一道题再错会累计次数，笔记保留你的复盘。'});const metrics=hero.createDiv({cls:'lq-metrics'});for(const item of [[uniqAll.size,'累计错题'],[new Set(wrongList.map(e=>e.bankId)).size,'涉及题本'],[lastWrong?lastWrong.at.slice(0,10):'—','最近记录']]){const m=metrics.createDiv();m.createEl('strong',{text:String(item[0])});m.createEl('span',{text:item[1]});}
- const toolbar=el.createDiv({cls:'lq-toolbar'});const tabs=toolbar.createDiv({cls:'lq-tabs'});for(const exam of ['行测','面试','申论'])this.button(tabs,exam,()=>{this.exam=exam;this.drawWrong();},this.exam===exam?'active':'');this.button(toolbar,'＋ 导入题库',()=>new ImportModal(this.app,this.plugin).open(),'lq-quiet');this.button(toolbar,'← 题库首页',()=>this.home(),'lq-quiet');
+ const toolbar=el.createDiv({cls:'lq-toolbar'});const tabs=toolbar.createDiv({cls:'lq-tabs'});for(const exam of ['行测','面试','申论'])this.button(tabs,exam,()=>{this.exam=exam;this.drawWrong();},this.exam===exam?'active':'');this.button(toolbar,'＋ 导入题库',()=>new ImportModal(this.app,this.plugin).open(),'lq-quiet');this.button(toolbar,'📊 学习统计',()=>this.statsHome(),'lq-quiet'+(this.mode==='stats'?' active':''));this.button(toolbar,'← 题库首页',()=>this.home(),'lq-quiet');
  const layout=el.createDiv({cls:'lq-layout'}),side=layout.createDiv({cls:'lq-sidebar'}),main=layout.createDiv({cls:'lq-main'});side.createDiv({text:'错题分类',cls:'lq-eyebrow'});const subjects=this.exam==='行测'?['言语','政治','数量','资料','判断']:['全部'];for(const subject of subjects){const n=new Set(all.filter(e=>{const c=C.category(e);return !e.correct&&c.exam===this.exam&&(this.exam!=='行测'||c.subject===subject);}).map(e=>e.bankId+'/'+e.qid)).size;this.button(side,subject+'  ·  '+n,()=>{this.subject=subject;this.drawWrong();},'lq-subject '+(this.subject===subject?'active':''));}side.createEl('p',{text:'错题笔记也按这套分类存放\n同题再错自动累计次数\n个人错因单独保留',cls:'lq-side-note'});
  const heading=main.createDiv({cls:'lq-toolbar'});heading.createEl('h2',{text:(this.exam==='行测'?this.subject:this.exam)+'错题'});const search=heading.createEl('input',{type:'search',placeholder:'搜索题本…'});const container=main.createDiv();const render=()=>{container.empty();const cards=[];for(const bank of banks){const ids=new Set(all.filter(e=>e.bankId===bank.id&&!e.correct).map(e=>e.qid));if(!ids.size)continue;const c=C.category(bank);if(c.exam!==this.exam)continue;if(this.exam==='行测'&&c.subject!==this.subject)continue;if(search.value&&!bank.title.includes(search.value))continue;cards.push({bank:bank,ids:ids});}if(!cards.length){const empty=container.createDiv({cls:'lq-empty'});empty.createEl('h3',{text:'这里还没有错题'});empty.createEl('p',{text:'答错后会自动归档到这里，按考试、科目、题本分类。'});return;}const groups=new Map();for(const item of cards){const name=C.category(item.bank).book;if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}for(const [name,items] of groups){const book=container.createDiv({cls:'lq-book'});book.createDiv({text:'WRONG GROUP',cls:'lq-eyebrow'});book.createEl('h2',{text:name});book.createEl('p',{text:items.length+' 个组 · '+items.reduce((n,x)=>n+x.ids.size,0)+' 道错题',cls:'lq-muted'});const grid=book.createDiv({cls:'lq-grid'});for(const item of items){const bank=item.bank,wrongQs=bank.questions.filter(q=>item.ids.has(q.id));const card=grid.createDiv({cls:'lq-group'});card.createEl('h3',{text:C.category(bank).section});card.createEl('p',{text:'错题 '+item.ids.size+' 道',cls:'lq-muted'});const actions=card.createDiv({cls:'lq-actions'});const view=this.button(actions,'查看错题',()=>{this.wrongBack='wrong';this.wrongBankData=bank;this.renderWrongBank();},'mod-cta');view.disabled=!wrongQs.length;const retry=this.button(actions,'重练这组错题',()=>this.start(bank,wrongQs),'lq-quiet');retry.disabled=!wrongQs.length;}}};search.oninput=render;render();}
  start(bank,questions,mode='auto'){this.bank=bank;this.queue=questions;this.index=0;this.session=[];this.selfCount=0;this.practiceMode=mode;if(mode==='self')this.selfRender();else this.render();}
@@ -125,6 +251,7 @@ async saveReview(bank,q,text){const p=this.wrongPath({category:C.category(bank),
  async put(path,text){await this.mkdir(path.substring(0,path.lastIndexOf('/')));const f=this.app.vault.getAbstractFileByPath(path);if(f instanceof TFile)await this.app.vault.modify(f,text);else await this.app.vault.create(path,text);}
  async banks(){const out=[];for(const f of this.app.vault.getFiles().filter(f=>f.path.startsWith(this.settings.bankDir+'/')&&f.extension==='json')){try{out.push(C.validate(JSON.parse(await this.app.vault.read(f))));}catch(e){new Notice('题库校验失败 '+f.basename+'：'+e.message);}}return out;}
  async events(){const out=[];for(const f of this.app.vault.getFiles().filter(f=>f.path.startsWith(this.settings.eventDir+'/')&&!f.path.startsWith(this.settings.eventDir+'/自主练习/')&&f.extension==='json'))out.push(JSON.parse(await this.app.vault.read(f)));return out.sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id));}
+  async allEvents(){const out=[];for(const f of this.app.vault.getFiles().filter(f=>f.path.startsWith(this.settings.eventDir+'/')&&f.extension==='json')){try{out.push(JSON.parse(await this.app.vault.read(f)));}catch(e){}}return out.sort((a,b)=>String(a.at).localeCompare(String(b.at))||String(a.id).localeCompare(String(b.id)));}
  async recordSelf(e){const path=this.settings.eventDir+'/自主练习/'+e.id+'.json';if(!this.app.vault.getAbstractFileByPath(path))await this.put(path,JSON.stringify(e,null,2));if(e.flag){const q=e.question;const target=this.settings.eventDir.replace(/\/[^/]+$/,'')+'/待复盘/'+C.categoryPath(e)+'/'+C.category(e).section+'/'+e.qid+'.md';await this.block(target,e.id,'## '+e.flag+' · '+e.at+'\n\n'+q.stem+'\n\n'+q.options.map((o,i)=>C.letter(i)+'. '+o).join('\n\n')+'\n\n我的选择：'+(e.choice===null?'未选择':C.letter(e.choice))+'（未判分）\n\n来源：[['+q.source.path+'#page='+q.source.page+'|打开原PDF]]','## 我的复盘\n\n');}}
  async record(e){const path=this.settings.eventDir+'/'+e.id+'.json';if(!this.app.vault.getAbstractFileByPath(path))await this.put(path,JSON.stringify(e,null,2));await this.project(e);}
  async block(path,id,body,initial){await this.mkdir(path.substring(0,path.lastIndexOf('/')));let f=this.app.vault.getAbstractFileByPath(path);if(!f){await this.app.vault.create(path,initial||'');f=this.app.vault.getAbstractFileByPath(path);}const start='<!-- local-quiz:'+id+' -->',end='<!-- /local-quiz:'+id+' -->';await this.app.vault.process(f,text=>{const a=text.indexOf(start),b=text.indexOf(end);const block=start+'\n'+body+'\n'+end;if(a>=0&&b>=a)return text.slice(0,a)+block+text.slice(b+end.length);if(a>=0||b>=0)throw Error('自动记录标记不完整，请检查 '+path);return text+'\n\n'+block+'\n';});}

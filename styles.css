@@ -7,7 +7,7 @@
 .lq-doodle-wrap{position:relative;margin:6px 0 0}
 .lq-doodle-canvas{position:absolute;left:0;top:0;pointer-events:none;touch-action:none}
 .lq-doodle-on .lq-doodle-canvas{pointer-events:auto;cursor:crosshair}
-.lq-head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lq-doodle-bar{display:inline-flex;gap:4px;align-items:center;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:9px;padding:3px 5px}
+.lq-question>.lq-toolbar{margin-bottom:0}.lq-head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lq-doodle-bar{display:inline-flex;gap:4px;align-items:center;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:9px;padding:3px 5px}
 .lq-doodle-bar button{height:26px;padding:0 10px;font-size:12px;border-radius:6px}
 .lq-doodle-bar button.is-on{background:var(--interactive-accent);color:var(--text-on-accent)}
 .lq .lq-color{width:22px;height:22px;padding:0;border-radius:50%;border:2px solid var(--background-modifier-border)}
